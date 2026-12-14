@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Interrupted · Loader</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Full-screen white blurred document background */
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Blurred document backdrop — white version */
+        .document-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: #ffffff;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.92), rgba(245, 247, 252, 0.96)),
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 27px,
+                    rgba(30, 50, 120, 0.05) 27px,
+                    rgba(30, 50, 120, 0.05) 28px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    transparent,
+                    transparent 47px,
+                    rgba(60, 40, 140, 0.04) 47px,
+                    rgba(60, 40, 140, 0.04) 48px
+                );
+            filter: blur(16px);
+            transform: scale(1.1);
+            pointer-events: none;
+        }
+
+        /* Soft light vignette */
+        .document-backdrop::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 50% 40%, transparent 30%, rgba(200, 205, 220, 0.25) 100%);
+            pointer-events: none;
+        }
+
+        /* Main card — only the arrow is visible */
+        .card {
+            position: relative;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border-radius: 50%;
+            width: 160px;
+            height: 160px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow:
+                0 10px 40px rgba(80, 100, 160, 0.15),
+                0 0 0 1px rgba(80, 100, 160, 0.08) inset;
+            transition: opacity 0.4s ease;
+        }
+
+        /* Single rotating arrow */
+        .arrow-spinner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: spin 1.8s linear infinite;
+            filter: drop-shadow(0 2px 6px rgba(80, 110, 220, 0.25));
+        }
+
+        .arrow-spinner svg {
+            width: 80px;
+            height: 80px;
+            display: block;
+        }
+
+        .arrow-spinner circle {
+            fill: none;
+            stroke: rgba(80, 100, 160, 0.15);
+            stroke-width: 4;
+        }
+
+        .arrow-spinner path {
+            fill: none;
+            stroke: #4a6cf0;
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            filter: drop-shadow(0 0 4px rgba(74, 108, 240, 0.5));
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ----- INTERRUPTED MESSAGE ----- */
+        .interrupted-message {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.4rem;
+            text-align: center;
+            padding: 2rem;
+            z-index: 20;
+            position: relative;
+            animation: fadeInUp 0.5s ease forwards;
+        }
+
+        .interrupted-message .error-icon {
+            font-size: 4.5rem;
+            filter: drop-shadow(0 4px 14px rgba(220, 80, 110, 0.35));
+            animation: shake 0.6s ease-in-out;
+        }
+
+        .interrupted-message h2 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #c0395a;
+            text-shadow: 0 2px 12px rgba(200, 80, 110, 0.15);
+            margin-top: -0.5rem;
+        }
+
+        .interrupted-message p {
+            color: #4a5568;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            max-width: 360px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.7);
+            padding: 0.8rem 1.6rem;
+            border-radius: 60px;
+            border: 1px solid rgba(200, 80, 110, 0.2);
+            font-weight: 400;
+            letter-spacing: 0.2px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 6px 24px rgba(80, 100, 160, 0.1);
+        }
+
+        .interrupted-message .small-note {
+            font-size: 0.9rem;
+            color: #8892b0;
+            background: transparent;
+            border: none;
+            padding: 0;
+            margin-top: 0.2rem;
+            box-shadow: none;
+        }
+
+        @keyframes fadeInUp {
+            0% {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px); }
+            40% { transform: translateX(10px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+
+        /* State classes */
+        .interrupted .card {
+            display: none;
+        }
+
+        .interrupted .interrupted-message {
+            display: flex;
+        }
+
+        /* Wrapper to center everything */
+        .stage {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <!-- Blurred document background -->
+    <div class="document-backdrop"></div>
+
+    <!-- Centered stage -->
+    <div class="stage" id="stage">
+        <!-- Card with only the rotating arrow -->
+        <div class="card" id="loaderCard">
+            <div class="arrow-spinner">
+                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Circular track (very subtle) -->
+                    <circle cx="50" cy="50" r="40" />
+                    <!-- Arrow head + curved path -->
+                    <path d="M50 18
+                             A32 32 0 1 1 18 50
+                             A32 32 0 0 1 50 18
+                             M50 12 L50 24
+                             M44 18 L50 12 L56 18" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- Interrupted message (hidden initially) -->
+        <div class="interrupted-message" id="interruptedMessage">
+            <div class="error-icon">⏳</div>
+            <h2>Document Interrupted</h2>
+            <p class="small-note">The process was Interrupted by network</p>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ----- CONFIG -----
+            const INTERRUPT_AFTER_MS = 120 * 1000; // 120 seconds
+
+            // ----- DOM ELEMENTS -----
+            const stage = document.getElementById('stage');
+            const loaderCard = document.getElementById('loaderCard');
+            const interruptedMessage = document.getElementById('interruptedMessage');
+
+            // ----- STATE -----
+            let interruptTimeout = null;
+            let isInterrupted = false;
+
+            // ----- SHOW INTERRUPTED STATE -----
+            function showInterrupted() {
+                if (isInterrupted) return;
+                isInterrupted = true;
+
+                if (interruptTimeout) {
+                    clearTimeout(interruptTimeout);
+                    interruptTimeout = null;
+                }
+
+                stage.classList.add('interrupted');
+                loaderCard.style.display = 'none';
+                interruptedMessage.style.display = 'flex';
+            }
+
+            // ----- RESET (internal, no UI button) -----
+            function resetLoader() {
+                if (interruptTimeout) {
+                    clearTimeout(interruptTimeout);
+                    interruptTimeout = null;
+                }
+
+                isInterrupted = false;
+
+                stage.classList.remove('interrupted');
+                loaderCard.style.display = 'flex';
+                interruptedMessage.style.display = 'none';
+
+                interruptTimeout = setTimeout(() => {
+                    if (!isInterrupted) {
+                        showInterrupted();
+                    }
+                }, INTERRUPT_AFTER_MS);
+            }
+
+            // ----- INITIAL START -----
+            function init() {
+                stage.classList.remove('interrupted');
+                loaderCard.style.display = 'flex';
+                interruptedMessage.style.display = 'none';
+                isInterrupted = false;
+
+                interruptTimeout = setTimeout(() => {
+                    if (!isInterrupted) {
+                        showInterrupted();
+                    }
+                }, INTERRUPT_AFTER_MS);
+            }
+
+            window.addEventListener('load', init);
+
+            window.addEventListener('beforeunload', () => {
+                if (interruptTimeout) {
+                    clearTimeout(interruptTimeout);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
